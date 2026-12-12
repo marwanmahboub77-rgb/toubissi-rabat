@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>طوبيسي الرباط - الدليل الذكي والتتبع المباشر</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background: #0b1120; color: #f8fafc; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* الهيدر */
+        header {
+            background: #1e293b;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #334155;
+            z-index: 1000;
+        }
+        .brand { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: bold; color: #38bdf8; }
+        .badge { background: #0284c7; color: white; font-size: 11px; padding: 2px 8px; border-radius: 6px; }
+        .guide-btn {
+            background: #0f172a;
+            border: 1px solid #38bdf8;
+            color: #38bdf8;
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* شريط الخطوط */
+        .lines-bar {
+            background: #162032;
+            padding: 10px 12px;
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            border-bottom: 1px solid #334155;
+            z-index: 1000;
+        }
+        .lines-bar::-webkit-scrollbar { display: none; }
+        .line-btn {
+            background: #1e293b;
+            color: #cbd5e1;
+            border: 1px solid #334155;
+            padding: 7px 14px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: bold;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .line-btn.active {
+            background: #0284c7;
+            color: white;
+            border-color: #38bdf8;
+            box-shadow: 0 0 12px rgba(2, 132, 199, 0.5);
+        }
+
+        /* الخريطة */
+        #map { flex: 1; width: 100%; z-index: 1; }
+
+        /* اللوحة السفلية */
+        .bottom-sheet {
+            background: #1e293b;
+            border-top-left-radius: 22px;
+            border-top-right-radius: 22px;
+            padding: 15px 16px;
+            box-shadow: 0 -6px 25px rgba(0,0,0,0.5);
+            z-index: 1000;
+            max-height: 48vh;
+            overflow-y: auto;
+        }
+        .route-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+        .route-title h3 { font-size: 16px; color: #38bdf8; }
+        .route-meta { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+        .eta-pill {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid #10b981;
+            color: #10b981;
+            padding: 5px 10px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        /* شريط المحطات */
+        .stops-strip {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            padding: 8px 0;
+            margin-bottom: 10px;
+            border-top: 1px solid #334155;
+            border-bottom: 1px solid #334155;
+        }
+        .stops-strip::-webkit-scrollbar { display: none; }
+        .stop-tag {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            white-space: nowrap;
+            border: 1px solid #334155;
+        }
+
+        /* شريط التنبيهات الحية */
+        .live-alert-box {
+            background: rgba(245, 158, 11, 0.12);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            color: #fbbf24;
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 12px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* أزرار المساعدة والتعاون */
+        .actions-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .btn-main {
+            grid-column: span 2;
+            background: linear-gradient(45deg, #0284c7, #2563eb);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn-main.active-share {
+            background: linear-gradient(45deg, #dc2626, #ea580c);
+        }
+        .btn-help {
+            background: #0f172a;
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* النوافذ المنبثقة (Modals) */
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            z-index: 3000;
+        }
+        .modal-card {
+            background: #1e293b;
+            border: 1px solid #38bdf8;
+            border-radius: 18px;
+            padding: 20px;
+            width: 100%;
+            max-width: 380px;
+        }
+        .modal-card h2 { font-size: 18px; color: #38bdf8; margin-bottom: 12px; }
+        .dest-item {
+            background: #0f172a;
+            padding: 10px 12px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            border: 1px solid #334155;
+            cursor: pointer;
+        }
+        .dest-item h4 { font-size: 14px; color: #f8fafc; }
+        .dest-item p { font-size: 12px; color: #38bdf8; margin-top: 2px; }
+        textarea, input {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid #475569;
+            color: white;
+            padding: 10px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+        .close-modal {
+            width: 100%;
+            background: #334155;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 10px;
+            font-weight: bold;
+            margin-top: 6px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">🚌 طوبيسي <span class="badge">الرباط</span></div>
+        <button class="guide-btn" onclick="openModal('guideModal')">🧭 فين باغي تمشي؟</button>
+    </header>
+
+    <div class="lines-bar">
+        <button class="line-btn active" onclick="selectLine('L30', this)">L30 (باب الأحد - تمارة)</button>
+        <button class="line-btn" onclick="selectLine('L1', this)">L1 (المدينة - حي الرياض)</button>
+        <button class="line-btn" onclick="selectLine('L7', this)">L7 (الرباط - سلا)</button>
+        <button class="line-btn" onclick="selectLine('L6', this)">L6 (القامرة - السويسي)</button>
+        <button class="line-btn" onclick="selectLine('L10', this)">L10 (أكدال - العكاري)</button>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="bottom-sheet">
+        <div class="route-header">
+            <div class="route-title">
+                <h3 id="lineName">الخط L30: باب الأحد ⇄ تمارة</h3>
+                <div class="route-meta" id="lineMeta">الثمن: 5 دراهم • أول طوبيس: 06:00 • آخر طوبيس: 22:30</div>
+            </div>
+            <div class="eta-pill">
+                <span id="etaVal">4 دق</span><br>
+                <span style="font-size:10px; font-weight:normal;">للمحطة الجاية</span>
+            </div>
+        </div>
+
+        <div class="stops-strip" id="stopsList"></div>
+
+        <div class="live-alert-box" id="alertBanner">
+            <span>📢</span>
+            <span id="alertText">حركة السير عادية فهاد الخط، الطوبيس قريب من محطة أكدال.</span>
+        </div>
+
+        <div class="actions-grid">
+            <button class="btn-main" id="shareBtn" onclick="toggleGPS()">📍 أنا راكب دابا (ساعد الناس بموقع الطوبيس)</button>
+            <button class="btn-help" onclick="openModal('alertModal')">⚠️ بلغ على زحام / مراقب</button>
+            <button class="btn-help" onclick="openModal('helpModal')">🤝 طلب مساعدة / مفقودات</button>
+        </div>
+    </div>
+
+    <!-- نافذة دليل الوجهات -->
+    <div class="modal" id="guideModal">
+        <div class="modal-card">
+            <h2>🧭 فين باغي تمشي فالرباط؟</h2>
+            <p style="font-size:12px; color:#94a3b8; margin-bottom:12px;">اختار وجهتك وغنوريك إينا طوبيس تشد:</p>
+            <div class="dest-item" onclick="goToLine('L6')">
+                <h4>🏥 مستشفى ابن سينا / السويسي</h4>
+                <p>شد الخط L6 من محطة القامرة أو باب الأحد</p>
+            </div>
+            <div class="dest-item" onclick="goToLine('L1')">
+                <h4>🏢 حي الرياض / التكنوبوليس</h4>
+                <p>شد الخط L1 من محطة الرباط المدينة أو أكدال</p>
+            </div>
+            <div class="dest-item" onclick="goToLine('L30')">
+                <h4>🌊 شاطئ الهرهورة / وسط تمارة</h4>
+                <p>شد الخط L30 من باب الأحد أو شارع الحسن الثاني</p>
+            </div>
+            <div class="dest-item" onclick="goToLine('L7')">
+                <h4>🌉 سلا تابريكت / القرية</h4>
+                <p>شد الخط L7 من قنطرة الحسن الثاني أو باب الأحد</p>
+            </div>
+            <button class="close-modal" onclick="closeModals()">إغلاق</button>
+        </div>
+    </div>
+
+    <!-- نافذة التبليغ السريع -->
+    <div class="modal" id="alertModal">
+        <div class="modal-card">
+            <h2>⚠️ ساعد الركاب بتنبيه سريع</h2>
+            <button class="dest-item" style="width:100%; text-align:right;" onclick="sendAlert('🔴 تنبيه راكب: الطوبيس عامر بزاف وما بقاتش بلاصة!')">
+                <h4>👥 الطوبيس عامر بزاف</h4>
+                <p>باش الناس اللي كيتسناو يعرفو واش يركبو ولا لا</p>
+            </button>
+            <button class="dest-item" style="width:100%; text-align:right;" onclick="sendAlert('🟠 تنبيه راكب: كاين بلوكاج وزحام فـ الطريق، الطوبيس معطل شوية.')">
+                <h4>🚦 زحام / بلوكاج فـ الطريق</h4>
+                <p>إعلام الركاب بوجود تأخير في الوصول</p>
+            </button>
+            <button class="dest-item" style="width:100%; text-align:right;" onclick="sendAlert('👮 تنبيه راكب: كاين مراقب التذاكر (Contrôleur) فهاد الخط.')">
+                <h4>🎫 مراقب التذاكر (Contrôleur)</h4>
+                <p>تذكير الركاب باش يوجدو التذكرة أو البطاقة</p>
+            </button>
+            <button class="close-modal" onclick="closeModals()">إلغاء</button>
+        </div>
+    </div>
+
+    <!-- نافذة مساعدة الأشخاص والمفقودات -->
+    <div class="modal" id="helpModal">
+        <div class="modal-card">
+            <h2>🤝 ركن مساعدة الركاب والمفقودات</h2>
+            <p style="font-size:12px; color:#94a3b8; margin-bottom:10px;">نسيتي شي حاجة فـ الطوبيس أو باغي تسول الركاب على شي طريق؟ كتب رسالتك هنا:</p>
+            <input type="text" id="helpLineInput" placeholder="رقم الخط (مثلاً: L30 أو L1)">
+            <textarea id="helpMsgInput" rows="3" placeholder="مثال: نسيت محفظة كحلة فـ طوبيس L30 داز من أكدال مع 18:00..."></textarea>
+            <button class="btn-main" style="width:100%; margin-bottom:6px;" onclick="publishHelp()">نشر التنبيه لجميع ركاب الخط 📢</button>
+            <button class="close-modal" onclick="closeModals()">إغلاق</button>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const map = L.map('map', { zoomControl: false }).setView([33.9985, -6.8498], 13);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        const linesData = {
+            'L30': {
+                name: 'الخط L30: باب الأحد ⇄ تمارة',
+                meta: 'الثمن: 5 دراهم • التوقيت: 06:00 - 22:30',
+                eta: '4 دق',
+                alert: 'حركة السير عادية فهاد الخط، الطوبيس قريب من محطة أكدال.',
+                stops: [
+                    { name: 'باب الأحد', coords: [34.0209, -6.8365] },
+                    { name: 'محطة الرباط المدينة', coords: [34.0165, -6.8355] },
+                    { name: 'أكدال (شارع فرنسا)', coords: [33.9980, -6.8510] },
+                    { name: 'الهرهورة', coords: [33.9550, -6.8950] },
+                    { name: 'وسط تمارة', coords: [33.9267, -6.9122] }
+                ]
+            },
+            'L1': {
+                name: 'الخط L1: باب الأحد ⇄ حي الرياض',
+                meta: 'الثمن: 5 دراهم • التوقيت: 06:00 - 22:00',
+                eta: '2 دق',
+                alert: 'طوبيس L1 داز دابا من محطة أكدال في اتجاه حي الرياض.',
+                stops: [
+                    { name: 'باب الأحد', coords: [34.0209, -6.8365] },
+                    { name: 'شارع محمد الخامس', coords: [34.0140, -6.8370] },
+                    { name: 'أكدال', coords: [33.9970, -6.8500] },
+                    { name: 'شارع النخيل (حي الرياض)', coords: [33.9610, -6.8680] }
+                ]
+            },
+            'L7': {
+                name: 'الخط L7: الرباط ⇄ سلا تابريكت',
+                meta: 'الثمن: 5 دراهم • التوقيت: 05:45 - 23:00',
+                eta: '6 دق',
+                alert: 'كيتحرك بسلاسة فوق قنطرة الحسن الثاني.',
+                stops: [
+                    { name: 'باب الأحد', coords: [34.0209, -6.8365] },
+                    { name: 'قنطرة الحسن الثاني', coords: [34.0310, -6.8220] },
+                    { name: 'سلا المدينة', coords: [34.0410, -6.8120] },
+                    { name: 'تابريكت', coords: [34.0580, -6.7920] }
+                ]
+            },
+            'L6': {
+                name: 'الخط L6: القامرة ⇄ السويسي',
+                meta: 'الثمن: 5 دراهم • التوقيت: 06:15 - 21:45',
+                eta: '5 دق',
+                alert: 'مقاعد متوفرة، كيمر قدام مستشفى ابن سينا والحي الجامعي.',
+                stops: [
+                    { name: 'المحطة الطرقية القامرة', coords: [33.9930, -6.8680] },
+                    { name: 'العرفان / الحي الجامعي', coords: [33.9840, -6.8620] },
+                    { name: 'مستشفى ابن سينا', coords: [33.9810, -6.8520] },
+                    { name: 'السويسي', coords: [33.9720, -6.8380] }
+                ]
+            },
+            'L10': {
+                name: 'الخط L10: أكدال ⇄ العكاري',
+                meta: 'الثمن: 5 دراهم • التوقيت: 06:30 - 21:30',
+                eta: '3 دق',
+                alert: 'الطوبيس خاوي دابا وقريب من شارع الحسن الثاني.',
+                stops: [
+                    { name: 'أكدال', coords: [33.9980, -6.8520] },
+                    { name: 'الليمون', coords: [34.0090, -6.8560] },
+                    { name: 'العكاري', coords: [34.0190, -6.8510] }
+                ]
+            }
+        };
+
+        let activeLine = 'L30';
+        let routeLine = null;
+        let busMarker = null;
+        let stopMarkers = [];
+        let sharing = false;
+
+        const busIcon = L.divIcon({
+            html: '<div style="background:#0284c7; color:white; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; border:3px solid #fff; box-shadow:0 0 15px #38bdf8;">🚌</div>',
+            className: '',
+            iconSize: [36, 36],
+            iconAnchor: [18, 18]
+        });
+
+        const stopIcon = L.divIcon({
+            html: '<div style="background:#f8fafc; width:12px; height:12px; border-radius:50%; border:3px solid #0284c7;"></div>',
+            className: '',
+            iconSize: [12, 12],
+            iconAnchor: [6, 6]
+        });
+
+        function selectLine(code, btn) {
+            activeLine = code;
+            document.querySelectorAll('.line-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+
+            const info = linesData[code];
+            document.getElementById('lineName').innerText = info.name;
+            document.getElementById('lineMeta').innerText = info.meta;
+            document.getElementById('etaVal').innerText = info.eta;
+            document.getElementById('alertText').innerText = info.alert;
+
+            // عرض المحطات فالشريط السفلي
+            const stopsContainer = document.getElementById('stopsList');
+            stopsContainer.innerHTML = info.stops.map((s, idx) => 
+                `<span class="stop-tag">${idx + 1}. ${s.name}</span>`
+            ).join('');
+
+            // مسح الرسم القديم
+            if (routeLine) map.removeLayer(routeLine);
+            if (busMarker) map.removeLayer(busMarker);
+            stopMarkers.forEach(m => map.removeLayer(m));
+            stopMarkers = [];
+
+            const coords = info.stops.map(s => s.coords);
+            routeLine = L.polyline(coords, { color: '#38bdf8', weight: 5, opacity: 0.85 }).addTo(map);
+            map.fitBounds(routeLine.getBounds(), { padding: [45, 45] });
+
+            // إضافة علامات المحطات على الخريطة
+            info.stops.forEach(s => {
+                const m = L.marker(s.coords, { icon: stopIcon }).addTo(map)
+                    .bindPopup(`<b>محطة: ${s.name}</b><br>الخط ${code}`);
+                stopMarkers.push(m);
+            });
+
+            // وضع الطوبيس
+            busMarker = L.marker(coords[1], { icon: busIcon }).addTo(map)
+                .bindPopup(`<b>طوبيس ${code}</b><br>متجه نحو ${info.stops[info.stops.length - 1].name}`);
+        }
+
+        // حركة محاكاة سلسة
+        let progress = 0;
+        setInterval(() => {
+            if (sharing) return;
+            const coords = linesData[activeLine].stops.map(s => s.coords);
+            progress = (progress + 0.02) % (coords.length - 1);
+            const i = Math.floor(progress);
+            const f = progress - i;
+            const lat = coords[i][0] + (coords[i + 1][0] - coords[i][0]) * f;
+            const lng = coords[i][1] + (coords[i + 1][1] - coords[i][1]) * f;
+            if (busMarker) busMarker.setLatLng([lat, lng]);
+        }, 1000);
+
+        function toggleGPS() {
+            const btn = document.getElementById('shareBtn');
+            if (!sharing) {
+                if (!navigator.geolocation) {
+                    alert('المتصفح لا يدعم تحديد الموقع GPS');
+                    return;
+                }
+                navigator.geolocation.getCurrentPosition((pos) => {
+                    sharing = true;
+                    btn.classList.add('active-share');
+                    btn.innerText = '⏹ إيقاف البث المباشر (راكب دابا)';
+                    const { latitude, longitude } = pos.coords;
+                    map.setView([latitude, longitude], 15);
+                    if (busMarker) busMarker.setLatLng([latitude, longitude]);
+                    document.getElementById('alertText').innerText = '🔴 بث حي ومباشر من راكب داخل الطوبيس الآن!';
+                }, () => {
+                    alert('عافاك فعل GPS فالتليفون باش تقدر تشارك موقع الطوبيس مع الناس.');
+                });
+            } else {
+                sharing = false;
+                btn.classList.remove('active-share');
+                btn.innerText = '📍 أنا راكب دابا (ساعد الناس بموقع الطوبيس)';
+                selectLine(activeLine);
+            }
+        }
+
+        function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function closeModals() { document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); }
+
+        function goToLine(code) {
+            closeModals();
+            const btns = document.querySelectorAll('.line-btn');
+            btns.forEach(b => {
+                if (b.innerText.startsWith(code)) selectLine(code, b);
+            });
+        }
+  
